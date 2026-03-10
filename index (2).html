@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sky Rail Runner</title>
+  <style>
+    :root {
+      --bg1: #07111f;
+      --bg2: #0d2039;
+      --panel: rgba(8, 14, 26, 0.72);
+      --line: rgba(255,255,255,0.12);
+      --text: #eaf4ff;
+      --muted: #93a8c4;
+      --accent: #5fd6ff;
+      --danger: #ff5670;
+      --gold: #ffd55f;
+      --good: #66f09a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top, #16345c, #091321 48%, #060b14 100%);
+    }
+    .app {
+      height: 100%; display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px;
+    }
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 24px; backdrop-filter: blur(10px);
+      box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+    }
+    .sidebar { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .title { font-size: 30px; font-weight: 800; line-height: 1.05; margin: 0; }
+    .subtitle { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.06); border-radius: 18px; padding: 12px; }
+    .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .value { font-size: 30px; font-weight: 800; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pillwrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill { border-radius: 999px; padding: 8px 12px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); font-size: 12px; }
+    .progress {
+      height: 12px; border-radius: 999px; background: rgba(255,255,255,0.09); overflow: hidden; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .bar { height: 100%; width: 100%; background: linear-gradient(90deg, #67ef99, #b0ff9c); transform-origin: left center; }
+    .message { min-height: 70px; line-height: 1.45; font-size: 14px; color: #eef6ff; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      appearance: none; border: 0; cursor: pointer; border-radius: 16px; padding: 12px 14px; font-weight: 700;
+      color: white; background: linear-gradient(180deg, #25b7ff, #1085ff);
+      box-shadow: 0 10px 25px rgba(16,133,255,0.28);
+    }
+    button.secondary { background: rgba(255,255,255,0.09); box-shadow: none; border: 1px solid rgba(255,255,255,0.1); }
+    .game-shell { position: relative; min-width: 0; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; border-radius: 26px; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 22px;
+      background: rgba(0,0,0,0.28); backdrop-filter: blur(2px);
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: min(560px, 100%); background: rgba(5,11,20,0.82); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 30px; box-shadow: 0 24px 70px rgba(0,0,0,0.45); padding: 24px; text-align: center;
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 34px; }
+    .modal p { color: var(--muted); line-height: 1.55; }
+    .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 18px; }
+    .keys div { background: rgba(255,255,255,0.06); padding: 12px; border-radius: 18px; font-size: 14px; }
+    .toast {
+      position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+      padding: 10px 14px; border-radius: 999px; background: rgba(5,11,20,0.66); border: 1px solid rgba(255,255,255,0.12);
+      font-size: 13px; color: #eef6ff; pointer-events: none;
+    }
+    .touch-hint {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      padding: 8px 12px; border-radius: 999px; font-size: 12px; color: #d6e7ff;
+      background: rgba(5,11,20,0.45); border: 1px solid rgba(255,255,255,0.12);
+    }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+      .sidebar { order: 2; }
+      .game-shell { order: 1; min-height: 58vh; }
+      .title { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel sidebar">
+      <div>
+        <h1 class="title">Sky Rail Runner</h1>
+        <p class="subtitle">Endless runner bergaya 3D sederhana. PC pakai WASD / panah. HP pakai swipe kiri, kanan, atas, bawah.</p>
+      </div>
+
+      <div class="stats">
+        <div class="card"><div class="label">Jarak</div><div class="value" id="distanceText">0m</div></div>
+        <div class="card"><div class="label">Koin</div><div class="value" id="coinText">0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="row"><span class="label">Nyawa</span><span id="healthText">100%</span></div>
+        <div class="progress"><div class="bar" id="healthBar"></div></div>
+      </div>
+
+      <div class="pillwrap">
+        <div class="pill" id="bestText">Best 0m</div>
+        <div class="pill" id="magnetText">Magnet OFF</div>
+        <div class="pill" id="speedText">Speed x1.00</div>
+      </div>
+
+      <div class="card message" id="messageBox">Tekan mulai lalu hindari kereta dan barrier. Ambil power-up magnet untuk menarik koin di sekitar.</div>
+
+      <div class="controls">
+        <button id="startBtn">Mulai</button>
+        <button class="secondary" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="card" style="font-size:14px; line-height:1.6; color:var(--muted)">
+        <div><b style="color:var(--text)">PC:</b> A kiri, D kanan, W loncat, S nunduk</div>
+        <div><b style="color:var(--text)">HP:</b> swipe kiri/kanan/atas/bawah</div>
+        <div><b style="color:var(--text)">Power-up:</b> magnet 6 detik</div>
+        <div><b style="color:var(--text)">Objek:</b> kereta bergerak, barrier, koin, magnet</div>
+      </div>
+    </div>
+
+    <div class="panel game-shell">
+      <canvas id="gameCanvas"></canvas>
+      <div class="toast" id="toast">Siap lari!</div>
+      <div class="touch-hint">Swipe untuk kontrol di HP</div>
+      <div class="overlay" id="startOverlay">
+        <div class="modal">
+          <h2>Sky Rail Runner</h2>
+          <p>Versi web siap GitHub Pages. Gerak kiri kanan, loncat, nunduk, hindari kereta yang melaju, kumpulkan koin, dan aktifkan coin magnet.</p>
+          <div class="keys">
+            <div>A / ← = pindah kiri</div>
+            <div>D / → = pindah kanan</div>
+            <div>W / ↑ = loncat</div>
+            <div>S / ↓ = nunduk</div>
+          </div>
+          <button id="overlayStartBtn">Mulai Main</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="modal">
+          <h2 id="gameOverTitle">Game Over</h2>
+          <p id="gameOverStats">Kamu berhasil menempuh 0 meter dan mengumpulkan 0 koin.</p>
+          <button id="retryBtn">Main Lagi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const ui = {
+    distanceText: document.getElementById('distanceText'),
+    coinText: document.getElementById('coinText'),
+    healthText: document.getElementById('healthText'),
+    healthBar: document.getElementById('healthBar'),
+    bestText: document.getElementById('bestText'),
+    magnetText: document.getElementById('magnetText'),
+    speedText: document.getElementById('speedText'),
+    messageBox: document.getElementById('messageBox'),
+    toast: document.getElementById('toast'),
+    startOverlay: document.getElementById('startOverlay'),
+    gameOverOverlay: document.getElementById('gameOverOverlay'),
+    gameOverStats: document.getElementById('gameOverStats'),
+    gameOverTitle: document.getElementById('gameOverTitle'),
+    startBtn: document.getElementById('startBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    overlayStartBtn: document.getElementById('overlayStartBtn'),
+    retryBtn: document.getElementById('retryBtn'),
+  };
+
+  const LANE_POS = [-1, 0, 1];
+  const COLORS = {
+    skyTop: '#46b8ff',
+    skyBottom: '#08101d',
+    coin: '#ffd55f',
+    coinEdge: '#fff4bf',
+    rail: '#acb8c8',
+    sleeper: '#b6924b',
+    trainA: '#ff4d6d',
+    trainB: '#ffc35d',
+    magnet: '#8c7dff',
+  };
+
+  let w = 1280, h = 720;
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    w = Math.max(320, Math.floor(rect.width));
+    h = Math.max(460, Math.floor(rect.height));
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const state = {
+    started: false,
+    gameOver: false,
+    lane: 0,
+    jumpT: 0,
+    slideT: 0,
+    jumpVel: 0,
+    y: 0,
+    speed: 18,
+    distance: 0,
+    coins: 0,
+    health: 100,
+    magnetT: 0,
+    best: Number(localStorage.getItem('sky-rail-best') || 0),
+    toastT: 2,
+    toastText: 'Siap lari!',
+    shake: 0,
+    flash: 0,
+    obstacles: [],
+    particles: [],
+    lastTime: 0,
+    spawnZ: 75,
+  };
+
+  function setMessage(text) { ui.messageBox.textContent = text; }
+  function showToast(text, dur=1.3) { state.toastText = text; state.toastT = dur; ui.toast.textContent = text; }
+
+  function resetGame() {
+    state.started = false;
+    state.gameOver = false;
+    state.lane = 0;
+    state.jumpT = 0;
+    state.slideT = 0;
+    state.jumpVel = 0;
+    state.y = 0;
+    state.speed = 18;
+    state.distance = 0;
+    state.coins = 0;
+    state.health = 100;
+    state.magnetT = 0;
+    state.shake = 0;
+    state.flash = 0;
+    state.obstacles = [];
+    state.particles = [];
+    state.spawnZ = 75;
+    seedObjects();
+    setMessage('Tekan mulai lalu hindari kereta dan barrier. Ambil power-up magnet untuk menarik koin di sekitar.');
+    updateUI();
+  }
+
+  function startGame() {
+    resetGame();
+    state.started = true;
+    ui.startOverlay.classList.add('hidden');
+    ui.gameOverOverlay.classList.add('hidden');
+    showToast('Gas! WASD atau swipe untuk bergerak.', 2);
+    setMessage('Kereta bergerak akan muncul di jalur. Loncat atau nunduk saat perlu.');
+  }
+
+  function endGame() {
+    state.started = false;
+    state.gameOver = true;
+    state.best = Math.max(state.best, Math.floor(state.distance));
+    localStorage.setItem('sky-rail-best', String(state.best));
+    ui.gameOverTitle.textContent = 'Game Over';
+    ui.gameOverStats.textContent = `Kamu berhasil menempuh ${Math.floor(state.distance)} meter dan mengumpulkan ${state.coins} koin. Best: ${state.best}m.`;
+    ui.gameOverOverlay.classList.remove('hidden');
+    showToast('Tabrakan keras! Coba lagi.', 2.2);
+    setMessage('Efek tabrak aktif. Ulangi dan incar best score baru.');
+    updateUI();
+  }
+
+  function seedObjects() {
+    for (let i = 0; i < 10; i++) spawnNextCluster(true);
+  }
+
+  function rand(min, max) { return Math.random() * (max - min) + min; }
+  function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+  function choice(arr) { return arr[randInt(0, arr.length - 1)]; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function spawnNextCluster(initial=false) {
+    const gap = rand(13, 19);
+    state.spawnZ += gap;
+    const lane = choice(LANE_POS);
+    const r = Math.random();
+    let type = 'coin';
+    if (r < 0.16) type = 'train';
+    else if (r < 0.34) type = 'barrier';
+    else if (r < 0.42) type = 'magnet';
+    else type = 'coin';
+
+    if (type === 'coin') {
+      const count = randInt(3, 6);
+      for (let i = 0; i < count; i++) {
+        state.obstacles.push({ id: crypto.randomUUID(), type: 'coin', lane, z: state.spawnZ + i * 3.2, y: 0.7 + (i % 2) * 0.2, hit: false });
+      }
+      if (Math.random() < 0.35) {
+        const otherLane = choice(LANE_POS.filter(v => v !== lane));
+        state.obstacles.push({ id: crypto.randomUUID(), type: 'coin', lane: otherLane, z: state.spawnZ + 4.8, y: 0.85, hit: false });
+      }
+      state.spawnZ += count * 2.2;
+      return;
+    }
+
+    if (type === 'magnet') {
+      state.obstacles.push({ id: crypto.randomUUID(), type: 'magnet', lane, z: state.spawnZ, y: 0.9, hit: false });
+      return;
+    }
+
+    if (type === 'barrier') {
+      const variant = Math.random() < 0.5 ? 'high' : 'low';
+      state.obstacles.push({ id: crypto.randomUUID(), type: 'barrier', lane, z: state.spawnZ, variant, hit: false });
+      return;
+    }
+
+    state.obstacles.push({ id: crypto.randomUUID(), type: 'train', lane, z: state.spawnZ, len: rand(10, 16), colorFlip: Math.random() < 0.5, hit: false });
+    if (!initial && Math.random() < 0.3) {
+      const sideLane = choice(LANE_POS.filter(v => v !== lane));
+      state.obstacles.push({ id: crypto.randomUUID(), type: 'coin', lane: sideLane, z: state.spawnZ + 2.2, y: 0.8, hit: false });
+    }
+  }
+
+  function laneToX(lane) { return lane * 0.9; }
+
+  function worldToScreen(x, z, y=0) {
+    const horizonY = h * 0.28;
+    const roadBottomY = h * 0.92;
+    const perspective = 1 / Math.max(0.08, z * 0.055);
+    const sx = w * 0.5 + x * (w * 0.21) * perspective;
+    const sy = roadBottomY - (roadBottomY - horizonY) * perspective - y * h * 0.11 * perspective;
+    const scale = perspective * 1.75;
+    return { x: sx, y: sy, scale, perspective };
+  }
+
+  function collectCoin(obj) {
+    if (obj.hit) return;
+    obj.hit = true;
+    state.coins += 1;
+    showToast('+1 koin', 0.5);
+    burst(worldToScreen(laneToX(obj.lane), obj.z, obj.y).x, worldToScreen(laneToX(obj.lane), obj.z, obj.y).y, '#ffd55f', 8);
+  }
+
+  function activateMagnet(obj) {
+    if (obj.hit) return;
+    obj.hit = true;
+    state.magnetT = 6;
+    showToast('Coin magnet aktif!', 1.2);
+    burst(worldToScreen(laneToX(obj.lane), obj.z, obj.y).x, worldToScreen(laneToX(obj.lane), obj.z, obj.y).y, '#8c7dff', 14);
+    setMessage('Magnet aktif 6 detik. Koin di jalur sekitar akan tertarik otomatis.');
+  }
+
+  function takeHit(power=34) {
+    state.health = Math.max(0, state.health - power);
+    state.shake = 0.45;
+    state.flash = 0.28;
+    burst(w * 0.5, h * 0.72, '#ff5d72', 20);
+    showToast('Nabrak!', 0.8);
+    if (state.health <= 0) endGame();
+    else setMessage('Aduh, kena tabrak. Hati-hati dengan timing loncat dan nunduk.');
+  }
+
+  function burst(x, y, color, amount) {
+    for (let i = 0; i < amount; i++) {
+      state.particles.push({
+        x, y,
+        vx: rand(-140, 140),
+        vy: rand(-170, 20),
+        life: rand(0.35, 0.8),
+        maxLife: 1,
+        color,
+        r: rand(2, 5)
+      });
+    }
+  }
+
+  function playerState() {
+    return {
+      jumping: state.y > 0.35,
+      sliding: state.slideT > 0.02,
+      lane: state.lane,
+    };
+  }
+
+  function update(dt) {
+    if (state.toastT > 0) {
+      state.toastT -= dt;
+      ui.toast.style.opacity = Math.max(0, Math.min(1, state.toastT));
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+    if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
+
+    if (!state.started || state.gameOver) {
+      updateParticles(dt);
+      return;
+    }
+
+    state.distance += state.speed * dt * 2.8;
+    state.speed = Math.min(33, 18 + state.distance * 0.02);
+    if (state.magnetT > 0) state.magnetT = Math.max(0, state.magnetT - dt);
+
+    if (state.jumpVel !== 0 || state.y > 0) {
+      state.jumpVel -= 16 * dt;
+      state.y += state.jumpVel * dt;
+      if (state.y <= 0) {
+        state.y = 0;
+        state.jumpVel = 0;
+      }
+    }
+    if (state.slideT > 0) state.slideT = Math.max(0, state.slideT - dt);
+
+    for (const obj of state.obstacles) obj.z -= state.speed * dt;
+
+    const p = playerState();
+    for (const obj of state.obstacles) {
+      if (obj.hit) continue;
+
+      if (state.magnetT > 0 && obj.type === 'coin') {
+        const laneDelta = Math.abs(obj.lane - state.lane);
+        if (obj.z < 20 && laneDelta <= 1) {
+          obj.lane += (state.lane - obj.lane) * Math.min(1, dt * 8);
+          obj.y = Math.min(1.3, obj.y + dt * 1.6);
+          if (obj.z < 6) collectCoin(obj);
+        }
+      }
+
+      if (obj.z < 4.8 && obj.z > 0.2) {
+        const sameLane = Math.abs(obj.lane - state.lane) < 0.34;
+        if (!sameLane) continue;
+
+        if (obj.type === 'coin') {
+          if (!obj.hit) collectCoin(obj);
+        } else if (obj.type === 'magnet') {
+          activateMagnet(obj);
+        } else if (obj.type === 'barrier') {
+          if (obj.variant === 'high') {
+            if (!p.sliding) { obj.hit = true; takeHit(34); }
+            else obj.hit = true;
+          } else {
+            if (!p.jumping) { obj.hit = true; takeHit(34); }
+            else obj.hit = true;
+          }
+        } else if (obj.type === 'train') {
+          if (!p.jumping) { obj.hit = true; takeHit(50); }
+          else obj.hit = true;
+        }
+      }
+    }
+
+    state.obstacles = state.obstacles.filter(o => o.z > -8 && !((o.type === 'coin' || o.type === 'magnet') && o.hit));
+    while (state.obstacles.length < 24) spawnNextCluster();
+
+    updateParticles(dt);
+    updateUI();
+  }
+
+  function updateParticles(dt) {
+    state.particles = state.particles.filter(p => (p.life -= dt) > 0);
+    for (const p of state.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 220 * dt;
+    }
+  }
+
+  function updateUI() {
+    ui.distanceText.textContent = `${Math.floor(state.distance)}m`;
+    ui.coinText.textContent = String(state.coins);
+    ui.healthText.textContent = `${Math.floor(state.health)}%`;
+    ui.healthBar.style.transform = `scaleX(${state.health / 100})`;
+    ui.bestText.textContent = `Best ${Math.max(state.best, Math.floor(state.distance))}m`;
+    ui.magnetText.textContent = state.magnetT > 0 ? `Magnet ${state.magnetT.toFixed(1)}s` : 'Magnet OFF';
+    ui.speedText.textContent = `Speed x${(state.speed / 18).toFixed(2)}`;
+  }
+
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#44b8ff');
+    g.addColorStop(0.35, '#15375f');
+    g.addColorStop(1, '#08101d');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    const sun = ctx.createRadialGradient(w * 0.5, h * 0.18, 8, w * 0.5, h * 0.18, h * 0.18);
+    sun.addColorStop(0, 'rgba(255,255,255,0.28)');
+    sun.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 173 + state.distance * 4) % (w + 180) - 90;
+      const y = 70 + (i % 5) * 24;
+      drawCloud(x, y, 0.75 + (i % 3) * 0.2);
+    }
+
+    drawCity();
+  }
+
+  function drawCloud(x, y, s) {
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath();
+    ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
+    ctx.arc(x + 24 * s, y - 8 * s, 19 * s, 0, Math.PI * 2);
+    ctx.arc(x + 48 * s, y, 24 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawCity() {
+    const baseY = h * 0.32;
+    for (let layer = 0; layer < 2; layer++) {
+      const shade = layer === 0 ? 'rgba(8,16,29,0.55)' : 'rgba(14,28,49,0.78)';
+      ctx.fillStyle = shade;
+      for (let i = 0; i < 16; i++) {
+        const bw = 48 + (i % 5) * 18 + layer * 10;
+        const bh = 100 + (i * 13 % 140) + layer * 25;
+        const x = ((i * 111 + layer * 57) % (w + 80)) - 40;
+        ctx.fillRect(x, baseY - bh, bw, bh);
+      }
+    }
+  }
+
+  function drawTrack() {
+    const bottomY = h * 0.95;
+    const topY = h * 0.31;
+    ctx.fillStyle = '#1a2635';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.14, bottomY);
+    ctx.lineTo(w * 0.86, bottomY);
+    ctx.lineTo(w * 0.58, topY);
+    ctx.lineTo(w * 0.42, topY);
+    ctx.closePath();
+    ctx.fill();
+
+    for (let lane = -1; lane <= 1; lane++) {
+      const x1 = w * (0.5 + lane * 0.12);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, bottomY);
+      ctx.lineTo(w * 0.5 + lane * 12, topY);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = COLORS.rail;
+    ctx.lineWidth = 4;
+    const leftRailBottom = w * 0.28;
+    const rightRailBottom = w * 0.72;
+    ctx.beginPath();
+    ctx.moveTo(leftRailBottom, bottomY);
+    ctx.lineTo(w * 0.44, topY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rightRailBottom, bottomY);
+    ctx.lineTo(w * 0.56, topY);
+    ctx.stroke();
+
+    for (let z = 2; z < 75; z += 2.6) {
+      const s1 = worldToScreen(0, z, 0);
+      const s2 = worldToScreen(0, z + 0.4, 0);
+      const width = clamp(60 * s1.scale, 6, 90);
+      const height = clamp((s2.y - s1.y) + 3, 2, 8);
+      ctx.fillStyle = '#9b7a3b';
+      ctx.fillRect(s1.x - width / 2, s1.y, width, height);
+    }
+  }
+
+  function drawTrain(obj) {
+    const s = worldToScreen(laneToX(obj.lane), obj.z, 0);
+    const width = clamp(120 * s.scale, 16, 180);
+    const height = clamp(125 * s.scale, 18, 190);
+    const x = s.x - width / 2;
+    const y = s.y - height;
+    const colorA = obj.colorFlip ? COLORS.trainB : COLORS.trainA;
+    const colorB = obj.colorFlip ? COLORS.trainA : COLORS.trainB;
+
+    const body = ctx.createLinearGradient(x, y, x, y + height);
+    body.addColorStop(0, colorA);
+    body.addColorStop(1, colorB);
+    ctx.fillStyle = body;
+    roundRect(x, y, width, height, width * 0.12, true);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    roundRect(x + width * 0.18, y + height * 0.18, width * 0.64, height * 0.22, 8, true);
+    ctx.fillStyle = '#091321';
+    roundRect(x + width * 0.21, y + height * 0.22, width * 0.58, height * 0.15, 6, true);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    roundRect(x + width * 0.08, y + height * 0.52, width * 0.84, height * 0.28, 10, true);
+
+    ctx.fillStyle = '#f8f1d1';
+    ctx.beginPath();
+    ctx.arc(x + width * 0.28, y + height * 0.84, width * 0.07, 0, Math.PI * 2);
+    ctx.arc(x + width * 0.72, y + height * 0.84, width * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBarrier(obj) {
+    const s = worldToScreen(laneToX(obj.lane), obj.z, 0);
+    const low = obj.variant === 'low';
+    const width = clamp(76 * s.scale, 10, 95);
+    const height = clamp((low ? 42 : 92) * s.scale, 8, 120);
+    const x = s.x - width / 2;
+    const y = s.y - height - (low ? 8 : 0);
+    const grad = ctx.createLinearGradient(x, y, x + width, y + height);
+    grad.addColorStop(0, '#ff7b67');
+    grad.addColorStop(1, '#ff465d');
+    ctx.fillStyle = grad;
+    roundRect(x, y, width, height, width * 0.12, true);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = Math.max(1, width * 0.04);
+    ctx.beginPath(); ctx.moveTo(x + width * 0.18, y + height * 0.2); ctx.lineTo(x + width * 0.82, y + height * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + width * 0.82, y + height * 0.2); ctx.lineTo(x + width * 0.18, y + height * 0.8); ctx.stroke();
+  }
+
+  function drawCoin(obj) {
+    const bob = Math.sin((performance.now() * 0.005) + obj.z) * 0.08;
+    const s = worldToScreen(laneToX(obj.lane), obj.z, obj.y + bob);
+    const r = clamp(18 * s.scale, 4, 20);
+    ctx.fillStyle = COLORS.coin;
+    ctx.beginPath(); ctx.arc(s.x, s.y - r, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COLORS.coinEdge; ctx.lineWidth = Math.max(1, r * 0.22); ctx.stroke();
+    ctx.fillStyle = '#8b6600';
+    ctx.font = `bold ${Math.max(8, r * 1.2)}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('$', s.x, s.y - r + 1);
+  }
+
+  function drawMagnet(obj) {
+    const bob = Math.sin((performance.now() * 0.005) + obj.z) * 0.1;
+    const s = worldToScreen(laneToX(obj.lane), obj.z, obj.y + bob);
+    const size = clamp(28 * s.scale, 6, 28);
+    ctx.save();
+    ctx.translate(s.x, s.y - size * 0.75);
+    ctx.shadowColor = 'rgba(140,125,255,0.7)'; ctx.shadowBlur = size;
+    ctx.lineWidth = Math.max(2, size * 0.2);
+    ctx.strokeStyle = COLORS.magnet;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.55, Math.PI * 0.12, Math.PI * 0.88, true);
+    ctx.stroke();
+    ctx.strokeStyle = '#ff7c8e';
+    ctx.beginPath(); ctx.moveTo(-size * 0.43, 0); ctx.lineTo(-size * 0.43, size * 0.55); ctx.stroke();
+    ctx.strokeStyle = '#5fd6ff';
+    ctx.beginPath(); ctx.moveTo(size * 0.43, 0); ctx.lineTo(size * 0.43, size * 0.55); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const x = w * 0.5 + state.lane * w * 0.135;
+    const baseY = h * 0.84 - state.y * h * 0.16;
+    const slide = state.slideT > 0.02;
+    const bodyScaleY = slide ? 0.65 : 1;
+    const bodyScaleX = slide ? 1.18 : 1;
+    const run = performance.now() * 0.012;
+    const legSwing = Math.sin(run) * 0.45;
+    const armSwing = Math.sin(run + Math.PI) * 0.45;
+
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(bodyScaleX, bodyScaleY);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath(); ctx.ellipse(0, 8, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(0, -68);
+    drawLimb(-12, 8, 10, 32, armSwing, '#ddf4ff');
+    drawLimb(12, 8, 10, 32, -armSwing, '#ddf4ff');
+    drawLimb(-9, 48, 12, 34, -legSwing, '#e9eef9');
+    drawLimb(9, 48, 12, 34, legSwing, '#e9eef9');
+
+    const torso = ctx.createLinearGradient(-18, -8, 18, 42);
+    torso.addColorStop(0, '#5fe0ff');
+    torso.addColorStop(1, '#1688ff');
+    ctx.fillStyle = torso;
+    roundRect(-18, 0, 36, 46, 12, true);
+
+    ctx.fillStyle = '#ffcd9d';
+    ctx.beginPath(); ctx.arc(0, -16, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d2737';
+    ctx.beginPath();
+    ctx.moveTo(-14, -20); ctx.quadraticCurveTo(0, -36, 14, -20); ctx.lineTo(14, -10); ctx.lineTo(-14, -10); ctx.closePath();
+    ctx.fill();
+
+    if (state.magnetT > 0) {
+      ctx.strokeStyle = 'rgba(140,125,255,0.6)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 10, 54 + Math.sin(run) * 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawLimb(x, y, w1, h1, rot, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot * 0.4);
+    ctx.fillStyle = color;
+    roundRect(-w1 / 2, 0, w1, h1, w1 / 2, true);
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function roundRect(x, y, width, height, radius, fill) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r);
+    ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r);
+    ctx.closePath();
+    if (fill) ctx.fill();
+  }
+
+  function render() {
+    ctx.save();
+    if (state.shake > 0) {
+      const amp = state.shake * 12;
+      ctx.translate(rand(-amp, amp), rand(-amp, amp));
+    }
+
+    drawBackground();
+    drawTrack();
+
+    const sorted = [...state.obstacles].sort((a, b) => b.z - a.z);
+    for (const obj of sorted) {
+      if (obj.type === 'coin') drawCoin(obj);
+      else if (obj.type === 'magnet') drawMagnet(obj);
+      else if (obj.type === 'barrier') drawBarrier(obj);
+      else if (obj.type === 'train') drawTrain(obj);
+    }
+
+    drawPlayer();
+    drawParticles();
+
+    if (state.flash > 0) {
+      ctx.fillStyle = `rgba(255,60,92,${state.flash * 0.45})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    ctx.restore();
+  }
+
+  function tick(ts) {
+    if (!state.lastTime) state.lastTime = ts;
+    let dt = (ts - state.lastTime) / 1000;
+    state.lastTime = ts;
+    dt = Math.min(0.033, dt);
+    update(dt);
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  function moveLeft() { if (state.started && !state.gameOver) state.lane = clamp(state.lane - 1, -1, 1); }
+  function moveRight() { if (state.started && !state.gameOver) state.lane = clamp(state.lane + 1, -1, 1); }
+  function jump() {
+    if (!state.started || state.gameOver || state.y > 0.02) return;
+    state.jumpVel = 7.8;
+    showToast('Loncat!', 0.45);
+  }
+  function slide() {
+    if (!state.started || state.gameOver || state.slideT > 0.02) return;
+    state.slideT = 0.6;
+    showToast('Nunduk!', 0.45);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) e.preventDefault();
+    if (k === 'a' || k === 'arrowleft') moveLeft();
+    else if (k === 'd' || k === 'arrowright') moveRight();
+    else if (k === 'w' || k === 'arrowup' || k === ' ') jump();
+    else if (k === 's' || k === 'arrowdown') slide();
+  }, { passive: false });
+
+  let touchStart = null;
+  canvas.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  canvas.addEventListener('touchend', (e) => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x;
+    const dy = t.clientY - touchStart.y;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 28) return;
+    if (ax > ay) { if (dx > 0) moveRight(); else moveLeft(); }
+    else { if (dy < 0) jump(); else slide(); }
+    touchStart = null;
+  }, { passive: true });
+
+  ui.startBtn.addEventListener('click', startGame);
+  ui.overlayStartBtn.addEventListener('click', startGame);
+  ui.retryBtn.addEventListener('click', startGame);
+  ui.resetBtn.addEventListener('click', () => { resetGame(); ui.startOverlay.classList.remove('hidden'); ui.gameOverOverlay.classList.add('hidden'); });
+
+  resetGame();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
